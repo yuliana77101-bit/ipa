@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MPI: Mengenal Keanekaragaman melalui Klasifikasi Makhluk Hidup</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f0fdf4;
+            color: #1e293b;
+            user-select: none;
+        }
+        /* Pola latar belakang aksesibel (tidak hanya mengandalkan warna) */
+        .pattern-dots {
+            background-image: radial-gradient(#10b981 1.5px, transparent 1.5px);
+            background-size: 16px 16px;
+        }
+        .pattern-stripes {
+            background-image: repeating-linear-gradient(45deg, rgba(14, 165, 233, 0.1), rgba(14, 165, 233, 0.1) 10px, transparent 10px, transparent 20px);
+        }
+        .pattern-grid {
+            background-image: linear-gradient(to right, rgba(245, 158, 11, 0.12) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(245, 158, 11, 0.12) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            border-radius: 1rem;
+        }
+        .card-hover {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.2);
+        }
+        .btn-press:active {
+            transform: scale(0.97);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50">
+
+    <!-- Top Navigation Bar (Sembunyi di H01 Cover) -->
+    <header id="top-bar" class="hidden bg-white/90 backdrop-blur-md border-b border-emerald-100 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <span id="page-badge" class="px-3 py-1 bg-emerald-600 text-white text-xs font-bold rounded-full tracking-wider shadow-sm">
+                    H02
+                </span>
+                <h1 id="page-header-title" class="text-sm sm:text-base font-bold text-slate-800 truncate max-w-[200px] sm:max-w-md">
+                    Menu Utama
+                </h1>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Tombol Text-to-Speech (Narasi Audio membacakan teks layar sesuai storyboard) -->
+                <button onclick="speakCurrentScreen()" id="tts-btn" title="Dengarkan Teks Layar" class="flex items-center gap-1.5 px-3 py-2 bg-sky-100 hover:bg-sky-200 text-sky-800 rounded-xl text-xs sm:text-sm font-semibold transition btn-press border border-sky-200">
+                    <i class="fa-solid fa-volume-high"></i>
+                    <span class="hidden sm:inline">Bacakan Teks</span>
+                </button>
+
+                <!-- Tombol Menu Utama (Tersedia di setiap halaman sesuai storyboard) -->
+                <button onclick="goToPage('H02')" class="flex items-center gap-1.5 px-3 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-xl text-xs sm:text-sm font-bold transition btn-press border border-emerald-200">
+                    <i class="fa-solid fa-grid-2"></i>
+                    <span>Menu</span>
+                </button>
+            </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-100 h-1.5">
+            <div id="progress-bar" class="bg-emerald-500 h-1.5 transition-all duration-300" style="width: 10%"></div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow flex items-center justify-center p-3 sm:p-6">
+        <div id="app-container" class="w-full max-w-4xl bg-white rounded-3xl shadow-xl border border-emerald-100/80 overflow-hidden transition-all duration-300">
+            <!-- Konten Dinamis Halaman H01 - H18 dirender di sini -->
+            <div id="screen-content" class="p-5 sm:p-8"></div>
+
+            <!-- Footer Navigasi Bawah (Sembunyi di H01 & H02) -->
+            <div id="bottom-nav" class="hidden bg-slate-50 border-t border-slate-200/80 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                <button id="btn-prev" onclick="prevPage()" class="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold rounded-xl border border-slate-300 shadow-sm transition btn-press text-sm">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Kembali</span>
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <button id="btn-finish-shortcut" onclick="goToPage('H16')" class="hidden sm:flex items-center gap-1.5 px-3.5 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold rounded-xl border border-amber-300 transition btn-press text-xs sm:text-sm">
+                        <i class="fa-solid fa-flag-checkered"></i>
+                        <span>Ke Refleksi</span>
+                    </button>
+                    <button id="btn-next" onclick="nextPage()" class="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-200 transition btn-press text-sm">
+                        <span>Lanjut</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer Identitas -->
+    <footer class="text-center py-3 text-xs text-slate-500">
+        Media Pembelajaran Interaktif (MPI) IPA • Fase D / Kelas 7 • Klasifikasi Makhluk Hidup
+    </footer>
+
+    <script>
+        // ==========================================
+        // STATE & KONFIGURASI ALUR STORYBOARD (H01-H18)
+        // ==========================================
+        const state = {
+            currentPage: 'H01',
+            // Menyimpan progres & jawaban murid tanpa menghapus kemajuan saat Coba Lagi
+            h05Choice: null,
+            h06Choice: null,
+            h07Choice: null,
+            h08Matches: {}, // { imgId: traitId }
+            h08SelectedImg: null,
+            h09SelectedOrg: 'kupu',
+            h09Observations: {
+                kupu: [],
+                ikan: [],
+                kucing: [],
+                rumput: [],
+                jamur: []
+            },
+            h10Choice: null,
+            h11Placements: {}, // { animalId: 'air' | 'darat' | 'keduanya' }
+            h11SelectedAnimal: null,
+            h12Notes: '',
+            h13Choice: null,
+            h14Choice: null,
+            h15Choices: [],
+            h16Reflection: {
+                pengertian: '',
+                ciri: '',
+                dasar: ''
+            },
+            isSpeaking: false
+        };
+
+        // Urutan halaman lengkap sesuai Storyboard H01 -> H18
+        const pageOrder = [
+            'H01', 'H02', 'H03', 'H04', 'H05', 'H06', 'H07', 'H08', 'H09',
+            'H10', 'H11', 'H12', 'H13', 'H14', 'H15', 'H16', 'H17', 'H18'
+        ];
+
+        const pageTitles = {
+            'H01': 'Sampul MPI',
+            'H02': 'Menu Utama',
+            'H03': 'Panduan Penggunaan',
+            'H04': 'Capaian & Tujuan Pembelajaran',
+            'H05': 'Pemantik: Mengamati Sekitar',
+            'H06': 'Pengertian Klasifikasi',
+            'H07': 'Tujuan Klasifikasi',
+            'H08': 'Ciri-Ciri Makhluk Hidup',
+            'H09': 'Mengamati Karakteristik',
+            'H10': 'Dasar Pengelompokan',
+            'H11': 'Latihan Mengelompokkan',
+            'H12': 'Rangkuman Materi',
+            'H13': 'Kuis 1: Pilihan Tunggal',
+            'H14': 'Kuis 2: Benar atau Salah',
+            'H15': 'Kuis 3: Pilihan Ganda Kompleks',
+            'H16': 'Refleksi Pembelajaran',
+            'H17': 'Referensi & Sumber Aset',
+            'H18': 'Selesai Belajar'
+        };
+
+        // ==========================================
+        // FUNGSI NAVIGASI & AUDIO NARASI (TTS)
+        // ==========================================
+        function goToPage(pageId) {
+            stopSpeech();
+            state.currentPage = pageId;
+            renderScreen();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function nextPage() {
+            const idx = pageOrder.indexOf(state.currentPage);
+            if (idx < pageOrder.length - 1) {
+                goToPage(pageOrder[idx + 1]);
+            }
+        }
+
+        function prevPage() {
+            const idx = pageOrder.indexOf(state.currentPage);
+            if (idx > 0) {
+                goToPage(pageOrder[idx - 1]);
+            }
+        }
+
+        // Fitur Audio: membacakan teks layar tanpa menambah informasi baru (sesuai storyboard)
+        function speakCurrentScreen() {
+            if (!('speechSynthesis' in window)) {
+                showToast("Peramban Anda tidak mendukung fitur pembaca teks otomatis.");
+                return;
+            }
+            if (state.isSpeaking) {
+                stopSpeech();
+                return;
+            }
+            const container = document.getElementById('screen-content');
+            // Ambil teks yang bersih dari layar
+            const textToRead = container.innerText.replace(/\s+/g, ' ').trim();
+            const utterance = new SpeechSynthesisUtterance(textToRead);
+            utterance.lang = 'id-ID';
+            utterance.rate = 0.95;
+
+            utterance.onstart = () => {
+                state.isSpeaking = true;
+                const btn = document.getElementById('tts-btn');
+                if (btn) {
+                    btn.classList.replace('bg-sky-100', 'bg-rose-100');
+                    btn.classList.replace('text-sky-800', 'text-rose-800');
+                    btn.innerHTML = `<i class="fa-solid fa-stop"></i> <span class="hidden sm:inline">Hentikan Suara</span>`;
+                }
+            };
+            utterance.onend = () => stopSpeech();
+            utterance.onerror = () => stopSpeech();
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeech() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            state.isSpeaking = false;
+            const btn = document.getElementById('tts-btn');
+            if (btn) {
+                btn.classList.replace('bg-rose-100', 'bg-sky-100');
+                btn.classList.replace('text-rose-800', 'text-sky-800');
+                btn.innerHTML = `<i class="fa-solid fa-volume-high"></i> <span class="hidden sm:inline">Bacakan Teks</span>`;
+            }
+        }
+
+        function showToast(msg) {
+            const existing = document.getElementById('custom-toast');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.id = 'custom-toast';
+            toast.className = 'fixed bottom-5 right-5 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg text-sm z-50 animate-bounce';
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        // ==========================================
+        // RENDERER UTAMA SETIAP HALAMAN (H01 - H18)
+        // ==========================================
+        function renderScreen() {
+            const p = state.currentPage;
+            const topBar = document.getElementById('top-bar');
+            const bottomNav = document.getElementById('bottom-nav');
+            const screen = document.getElementById('screen-content');
+            const pageBadge = document.getElementById('page-badge');
+            const pageHeaderTitle = document.getElementById('page-header-title');
+            const progressBar = document.getElementById('progress-bar');
+            const btnPrev = document.getElementById('btn-prev');
+            const btnNext = document.getElementById('btn-next');
+            const btnFinishShortcut = document.getElementById('btn-finish-shortcut');
+
+            // Update Header & Progress
+            const idx = pageOrder.indexOf(p);
+            const progressPct = Math.round(((idx + 1) / pageOrder.length) * 100);
+            progressBar.style.width = `${progressPct}%`;
+            pageBadge.innerText = p;
+            pageHeaderTitle.innerText = pageTitles[p] || '';
+
+            // Visibilitas Top Bar & Bottom Nav
+            if (p === 'H01') {
+                topBar.classList.add('hidden');
+                bottomNav.classList.add('hidden');
+            } else if (p === 'H02' || p === 'H18') {
+                topBar.classList.remove('hidden');
+                bottomNav.classList.add('hidden');
+            } else {
+                topBar.classList.remove('hidden');
+                bottomNav.classList.remove('hidden');
+            }
+
+            // Atur tombol navigasi bawah sesuai storyboard
+            btnPrev.style.visibility = (p === 'H03') ? 'visible' : 'visible';
+            if (['H05','H06','H07','H08','H09','H10','H13','H14','H15'].includes(p)) {
+                btnFinishShortcut.classList.remove('hidden');
+            } else {
+                btnFinishShortcut.classList.add('hidden');
+            }
+
+            // Label tombol lanjut khusus
+            if (p === 'H12') {
+                btnNext.innerHTML = `<span>Lanjut ke Kuis</span> <i class="fa-solid fa-arrow-right"></i>`;
+            } else if (p === 'H17') {
+                btnNext.innerHTML = `<span>Selesai</span> <i class="fa-solid fa-check"></i>`;
+            } else {
+                btnNext.innerHTML = `<span>Lanjut</span> <i class="fa-solid fa-arrow-right"></i>`;
+            }
+
+            // Render konten halaman spesifik
+            switch (p) {
+                case 'H01': renderH01(screen); break;
+                case 'H02': renderH02(screen); break;
+                case 'H03': renderH03(screen); break;
+                case 'H04': renderH04(screen); break;
+                case 'H05': renderH05(screen); break;
+                case 'H06': renderH06(screen); break;
+                case 'H07': renderH07(screen); break;
+                case 'H08': renderH08(screen); break;
+                case 'H09': renderH09(screen); break;
+                case 'H10': renderH10(screen); break;
+                case 'H11': renderH11(screen); break;
+                case 'H12': renderH12(screen); break;
+                case 'H13': renderH13(screen); break;
+                case 'H14': renderH14(screen); break;
+                case 'H15': renderH15(screen); break;
+                case 'H16': renderH16(screen); break;
+                case 'H17': renderH17(screen); break;
+                case 'H18': renderH18(screen); break;
+            }
+        }
+
+        // ==========================================
+        // H01: COVER (DENGAN HTML5 CANVAS ILUSTRASI)
+        // ==========================================
+        function renderH01(el) {
+            el.innerHTML = `
+                <div class="text-center space-y-6 py-4">
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-bold border border-emerald-200">
+                        <i class="fa-solid fa-leaf"></i>
+                        <span>IPA SMP Kelas 7 / Fase D • Waktu Belajar: 20–25 Menit</span>
+                    </div>
+
+                    <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 leading-tight max-w-2xl mx-auto">
+                        Mengenal Keanekaragaman melalui <span class="text-emerald-600">Klasifikasi Makhluk Hidup</span>
+                    </h1>
+
+                    <!-- Kanvas Interaktif Ilustrasi 4 Kelompok Makhluk Hidup -->
+                    <div class="relative max-w-2xl mx-auto rounded-2xl overflow-hidden border-2 border-emerald-200 shadow-inner bg-emerald-50">
+                        <canvas id="canvas-h01" height="260"></canvas>
+                        <div class="bg-white/90 backdrop-blur-sm px-4 py-2 text-xs text-slate-600 border-t border-emerald-100 flex flex-wrap justify-center gap-4">
+                            <span><strong class="text-emerald-700">● Tumbuhan</strong> (Pohon & Bunga)</span>
+                            <span><strong class="text-amber-700">▲ Hewan</strong> (Kupu-kupu & Ikan)</span>
+                            <span><strong class="text-rose-700">■ Jamur</strong> (Jamur Payung)</span>
+                            <span><strong class="text-sky-700">◆ Mikroorganisme</strong> (Bakteri/Amoeba)</span>
+                        </div>
+                    </div>
+
+                    <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
+                        Ayo pelajari bagaimana para ilmuwan mengelompokkan jutaan jenis makhluk hidup di bumi agar mudah dikenali dan dipelajari!
+                    </p>
+
+                    <div class="pt-2">
+                        <button onclick="goToPage('H02')" class="inline-flex items-center gap-3 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white text-lg font-extrabold rounded-2xl shadow-lg shadow-emerald-200 transition transform hover:-translate-y-1 btn-press">
+                            <i class="fa-solid fa-play"></i>
+                            <span>Mulai Belajar</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            drawH01Canvas();
+        }
+
+        function drawH01Canvas() {
+            const canvas = document.getElementById('canvas-h01');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            // Responsif width
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width || 640;
+            canvas.height = 250;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Background langit & bukit
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, '#e0f2fe');
+            grad.addColorStop(0.7, '#ecfdf5');
+            grad.addColorStop(1, '#d1fae5');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Bukit hijau
+            ctx.fillStyle = '#a7f3d0';
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.quadraticCurveTo(w * 0.25, h * 0.65, w * 0.55, h * 0.8);
+            ctx.quadraticCurveTo(w * 0.8, h * 0.9, w, h * 0.7);
+            ctx.lineTo(w, h);
+            ctx.fill();
+
+            // 4 Kartu Ilustrasi Organisme Berlabel (Tumbuhan, Hewan, Jamur, Mikroorganisme)
+            const items = [
+                { label: 'Tumbuhan', sub: 'Pohon Mangga', emoji: '🌳', color: '#059669', bg: '#ecfdf5', symbol: '●' },
+                { label: 'Hewan', sub: 'Kupu-kupu', emoji: '🦋', color: '#d97706', bg: '#fffbeb', symbol: '▲' },
+                { label: 'Jamur', sub: 'Jamur Kayu', emoji: '🍄', color: '#e11d48', bg: '#fff1f2', symbol: '■' },
+                { label: 'Mikroorganisme', sub: 'Mikroba Air', emoji: '🦠', color: '#0284c7', bg: '#f0f9ff', symbol: '◆' }
+            ];
+
+            const cardW = Math.min(135, (w - 50) / 4);
+            const gap = (w - (cardW * 4)) / 5;
+
+            items.forEach((item, i) => {
+                const x = gap + i * (cardW + gap);
+                const y = 35 + (i % 2 === 0 ? 0 : 12);
+                const cardH = 165;
+
+                // Shadow & Card
+                ctx.fillStyle = 'rgba(0,0,0,0.06)';
+                ctx.beginPath();
+                ctx.roundRect(x + 3, y + 5, cardW, cardH, 16);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(x, y, cardW, cardH, 16);
+                ctx.fill();
+                ctx.stroke();
+
+                // Header badge dengan simbol non-warna
+                ctx.fillStyle = item.bg;
+                ctx.beginPath();
+                ctx.roundRect(x + 8, y + 8, cardW - 16, 26, 8);
+                ctx.fill();
+
+                ctx.fillStyle = item.color;
+                ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${item.symbol} ${item.label}`, x + cardW / 2, y + 25);
+
+                // Emoji ilustrasi
+                ctx.font = '46px serif';
+                ctx.fillText(item.emoji, x + cardW / 2, y + 95);
+
+                // Label bawah
+                ctx.fillStyle = '#334155';
+                ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(item.sub, x + cardW / 2, y + 142);
+            });
+        }
+
+        // ==========================================
+        // H02: MENU UTAMA (SESUAI TABEL H02)
+        // ==========================================
+        function renderH02(el) {
+            const menus = [
+                { id: 'H03', title: 'Panduan', desc: 'Petunjuk cara menggunakan media pembelajaran', icon: 'fa-compass', color: 'emerald', symbol: '①' },
+                { id: 'H04', title: 'Tujuan Pembelajaran', desc: 'Capaian Pembelajaran & 3 tujuan utama', icon: 'fa-bullseye', color: 'sky', symbol: '②' },
+                { id: 'H05', title: 'Materi Inti', desc: 'Pengertian, tujuan, ciri, & dasar pengelompokan', icon: 'fa-book-open', color: 'teal', symbol: '③' },
+                { id: 'H10', title: 'Aktivitas Pengamatan', desc: 'Latihan mengamati & mengelompokkan organisme', icon: 'fa-magnifying-glass', color: 'amber', symbol: '④' },
+                { id: 'H13', title: 'Kuis Interaktif', desc: '3 soal latihan pemahaman dengan umpan balik', icon: 'fa-list-check', color: 'indigo', symbol: '⑤' },
+                { id: 'H16', title: 'Refleksi', desc: 'Evaluasi pemahaman diri setelah belajar', icon: 'fa-lightbulb', color: 'rose', symbol: '⑥' },
+                { id: 'H17', title: 'Referensi', desc: 'Sumber belajar dan daftar pustaka', icon: 'fa-bookmark', color: 'slate', symbol: '⑦' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="text-center border-b border-slate-100 pb-4">
+                        <h2 class="text-2xl font-extrabold text-slate-800">Menu Utama Pembelajaran</h2>
+                        <p class="text-sm text-slate-600 mt-1">Pilih bagian yang ingin kamu pelajari atau ikuti alur berurutan mulai dari Panduan.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${menus.map(m => `
+                            <button onclick="goToPage('${m.id}')" class="text-left p-4 rounded-2xl border-2 border-${m.color}-200 bg-${m.color}-50/50 hover:bg-${m.color}-100/70 transition card-hover btn-press flex items-start gap-3.5">
+                                <div class="w-12 h-12 rounded-xl bg-${m.color}-600 text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                                    <i class="fa-solid ${m.icon}"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-xs font-extrabold text-${m.color}-700">${m.symbol}</span>
+                                        <h3 class="font-bold text-slate-900 text-base">${m.title}</h3>
+                                    </div>
+                                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">${m.desc}</p>
+                                </div>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 text-sm text-emerald-900">
+                            <i class="fa-solid fa-circle-info text-emerald-600 text-lg"></i>
+                            <span><strong>Jalur Utama:</strong> Mulai dari Panduan (H03) hingga Selesai (H18).</span>
+                        </div>
+                        <button onclick="goToPage('H03')" class="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition btn-press">
+                            Mulai dari Panduan →
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H03: PANDUAN PENGGUNAAN
+        // ==========================================
+        function renderH03(el) {
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
+                            <i class="fa-solid fa-compass"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Panduan Penggunaan MPI</h2>
+                            <p class="text-xs sm:text-sm text-slate-500">Bacalah petunjuk berikut sebelum memulai aktivitas</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-5 sm:p-6 pattern-grid">
+                        <p class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed">
+                            “Amati gambar atau objek yang ditampilkan. Baca penjelasan, perhatikan persamaan dan perbedaannya, lalu lakukan aktivitas. Pilih jawaban dan bacalah umpan balik. Jika belum tepat, gunakan <strong class="text-amber-800">Coba Lagi</strong> atau pelajari kembali materi.”
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+                            <i class="fa-solid fa-volume-high text-sky-600 text-xl mt-0.5"></i>
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-sm">Dukungan Narasi Teks</h4>
+                                <p class="text-xs text-slate-600 mt-1">Gunakan tombol <strong>Bacakan Teks</strong> di pojok kanan atas untuk mendengarkan isi layar secara lisan.</p>
+                            </div>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+                            <i class="fa-solid fa-shapes text-emerald-600 text-xl mt-0.5"></i>
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-sm">Aksesibilitas Visual</h4>
+                                <p class="text-xs text-slate-600 mt-1">Setiap kelompok dilengkapi simbol, pola garis/titik, dan label teks yang jelas agar mudah dibedakan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H04: TUJUAN PEMBELAJARAN
+        // ==========================================
+        function renderH04(el) {
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-2xl">
+                            <i class="fa-solid fa-bullseye"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Capaian & Tujuan Pembelajaran</h2>
+                            <p class="text-xs sm:text-sm text-slate-500">IPA Kelas 7 • Klasifikasi Makhluk Hidup</p>
+                        </div>
+                    </div>
+
+                    <!-- Capaian Pembelajaran -->
+                    <div class="bg-sky-50 border-l-4 border-sky-600 rounded-r-2xl p-5">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-700">Capaian Pembelajaran (CP)</span>
+                        <p class="text-sm sm:text-base text-slate-800 font-medium mt-1 leading-relaxed">
+                            Peserta didik mampu melakukan klasifikasi makhluk hidup berdasarkan karakteristik serta memahami pentingnya pengelompokan untuk mengenali keanekaragaman hayati.
+                        </p>
+                    </div>
+
+                    <!-- Tiga Tujuan Pembelajaran -->
+                    <div class="space-y-3">
+                        <h3 class="font-bold text-slate-800 text-base">Setelah mempelajari media ini, kamu diharapkan mampu:</h3>
+                        <div class="grid grid-cols-1 gap-3">
+                            <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 flex items-center gap-4">
+                                <span class="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">1</span>
+                                <span class="text-sm sm:text-base font-semibold text-slate-800">Menjelaskan pengertian dan tujuan klasifikasi makhluk hidup dengan benar.</span>
+                            </div>
+                            <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 flex items-center gap-4">
+                                <span class="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                                <span class="text-sm sm:text-base font-semibold text-slate-800">Mengidentifikasi ciri-ciri makhluk hidup berdasarkan hasil pengamatan.</span>
+                            </div>
+                            <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 flex items-center gap-4">
+                                <span class="w-9 h-9 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">3</span>
+                                <span class="text-sm sm:text-base font-semibold text-slate-800">Menjelaskan dasar-dasar pengelompokan makhluk hidup.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs sm:text-sm text-slate-600 flex items-center gap-3">
+                        <i class="fa-solid fa-comments text-emerald-600 text-lg"></i>
+                        <span><strong>Diskusi Awal:</strong> Sampaikan kepada guru atau temanmu hal apa yang paling ingin kamu ketahui dari topik ini!</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H05: PEMANTIK
+        // ==========================================
+        function renderH05(el) {
+            const organisms = [
+                { name: 'Kucing', emoji: '🐈', tag: '● Hewan Berkaki 4', style: 'border-amber-300 bg-amber-50' },
+                { name: 'Kupu-kupu', emoji: '🦋', tag: '▲ Hewan Bersayap', style: 'border-sky-300 bg-sky-50' },
+                { name: 'Pohon Mangga', emoji: '🌳', tag: '■ Tumbuhan Berdaun', style: 'border-emerald-300 bg-emerald-50' },
+                { name: 'Jamur', emoji: '🍄', tag: '◆ Fungi / Jamur', style: 'border-rose-300 bg-rose-50' }
+            ];
+
+            const options = [
+                { id: 'sama', label: 'Memiliki ciri yang sama' },
+                { id: 'berbeda', label: 'Memiliki ciri yang berbeda' },
+                { id: 'keduanya', label: 'Keduanya (memiliki persamaan sekaligus perbedaan)' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pertanyaan Pemantik</span>
+                        <p class="text-base sm:text-lg font-bold text-slate-900 mt-1">
+                            “Di sekitar kita terdapat berbagai jenis makhluk hidup. Apa persamaan dan perbedaan antara kucing, kupu-kupu, pohon mangga, dan jamur?”
+                        </p>
+                    </div>
+
+                    <!-- 4 Gambar Berlabel -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                        ${organisms.map(o => `
+                            <div class="p-4 rounded-2xl border-2 ${o.style} text-center shadow-sm">
+                                <div class="text-5xl sm:text-6xl my-2">${o.emoji}</div>
+                                <h3 class="font-extrabold text-slate-800 text-base">${o.name}</h3>
+                                <span class="inline-block mt-1 px-2 py-0.5 bg-white/80 rounded-md text-[11px] font-semibold text-slate-600 border border-slate-200">${o.tag}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Pilihan Prediksi Awal -->
+                    <div class="space-y-3">
+                        <p class="font-bold text-slate-800 text-sm sm:text-base">Pilih jawaban prediksimu:</p>
+                        <div class="grid grid-cols-1 gap-2.5">
+                            ${options.map(opt => {
+                                const selected = state.h05Choice === opt.id;
+                                return `
+                                    <button onclick="selectH05('${opt.id}')" class="p-4 rounded-xl border-2 text-left font-semibold text-sm sm:text-base transition flex items-center justify-between ${selected ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 hover:border-emerald-300 bg-white text-slate-700'}">
+                                        <span>${opt.label}</span>
+                                        <i class="fa-solid ${selected ? 'fa-circle-check text-emerald-600' : 'fa-circle text-slate-300'} text-lg"></i>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    ${state.h05Choice ? `
+                        <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-300 text-sky-950 flex items-start gap-3 animate-fade-in">
+                            <i class="fa-solid fa-lightbulb text-sky-600 text-xl mt-0.5"></i>
+                            <div>
+                                <p class="font-bold text-sm">Prediksi Tercatat!</p>
+                                <p class="text-sm mt-0.5">“Mari amati ciri-cirinya untuk menemukan cara mengelompokkan makhluk hidup.”</p>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function selectH05(choiceId) {
+            state.h05Choice = choiceId;
+            renderScreen();
+        }
+
+        // ==========================================
+        // H06: PENGERTIAN KLASIFIKASI
+        // ==========================================
+        function renderH06(el) {
+            const choices = [
+                { id: 'A', text: 'Klasifikasi adalah memberi nama latin semua hewan buas saja.' },
+                { id: 'B', text: 'Klasifikasi adalah mengelompokkan makhluk hidup berdasarkan persamaan dan perbedaan ciri-cirinya.' },
+                { id: 'C', text: 'Klasifikasi adalah memelihara seluruh tumbuhan dan hewan di satu tempat.' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-teal-50 border-l-4 border-teal-600 p-5 rounded-r-2xl">
+                        <span class="text-xs font-extrabold uppercase text-teal-700">Konsep Utama</span>
+                        <p class="text-base sm:text-lg font-bold text-slate-900 mt-1 leading-relaxed">
+                            “Klasifikasi makhluk hidup adalah kegiatan mengelompokkan makhluk hidup berdasarkan persamaan dan perbedaan ciri-cirinya.”
+                        </p>
+                    </div>
+
+                    <!-- Visual: Kartu organisme tersusun ke dalam kelompok -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/60 pattern-dots">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-3 py-1 bg-amber-600 text-white text-xs font-bold rounded-lg">▲ Kelompok A: Hewan</span>
+                                <span class="text-xs font-semibold text-amber-800">Ciri: Bergerak aktif</span>
+                            </div>
+                            <div class="flex justify-around bg-white/90 p-3 rounded-xl border border-amber-200">
+                                <div class="text-center"><span class="text-3xl">🐈</span><p class="text-xs font-bold mt-1">Kucing</p></div>
+                                <div class="text-center"><span class="text-3xl">🦋</span><p class="text-xs font-bold mt-1">Kupu-kupu</p></div>
+                                <div class="text-center"><span class="text-3xl">🐟</span><p class="text-xs font-bold mt-1">Ikan</p></div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 pattern-stripes">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-3 py-1 bg-emerald-600 text-white text-xs font-bold rounded-lg">■ Kelompok B: Tumbuhan</span>
+                                <span class="text-xs font-semibold text-emerald-800">Ciri: Berdaun & berakar</span>
+                            </div>
+                            <div class="flex justify-around bg-white/90 p-3 rounded-xl border border-emerald-200">
+                                <div class="text-center"><span class="text-3xl">🌳</span><p class="text-xs font-bold mt-1">Mangga</p></div>
+                                <div class="text-center"><span class="text-3xl">🌿</span><p class="text-xs font-bold mt-1">Rumput</p></div>
+                                <div class="text-center"><span class="text-3xl">🌻</span><p class="text-xs font-bold mt-1">Bunga</p></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aktivitas Pilihan -->
+                    <div class="space-y-3">
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Pilih pernyataan yang tepat tentang klasifikasi:</h3>
+                        ${choices.map(c => {
+                            const isSelected = state.h06Choice === c.id;
+                            return `
+                                <button onclick="state.h06Choice='${c.id}'; renderScreen();" class="w-full p-4 rounded-xl border-2 text-left text-sm sm:text-base font-medium transition flex items-center gap-3 ${isSelected ? 'border-teal-600 bg-teal-50 text-teal-950 font-bold' : 'border-slate-200 hover:border-teal-300 bg-white'}">
+                                    <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center font-bold text-xs shrink-0">${c.id}</span>
+                                    <span>${c.text}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${renderFeedbackH06()}
+                </div>
+            `;
+        }
+
+        function renderFeedbackH06() {
+            if (!state.h06Choice) return '';
+            if (state.h06Choice === 'B') {
+                return `
+                    <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 flex items-start gap-3">
+                        <i class="fa-solid fa-circle-check text-emerald-600 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-sm">Tepat!</p>
+                            <p class="text-sm">“Benar, pengelompokan dilakukan berdasarkan karakteristik makhluk hidup.”</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                return `
+                    <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 flex items-center justify-between gap-3 flex-wrap">
+                        <div class="flex items-start gap-3">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-xl mt-0.5"></i>
+                            <div>
+                                <p class="font-bold text-sm">Belum Tepat</p>
+                                <p class="text-sm">“Perhatikan ciri yang sama dan berbeda pada setiap organisme.”</p>
+                            </div>
+                        </div>
+                        <button onclick="state.h06Choice=null; renderScreen();" class="px-3.5 py-2 bg-amber-600 text-white text-xs font-bold rounded-xl hover:bg-amber-700">Coba Lagi</button>
+                    </div>
+                `;
+            }
+        }
+
+        // ==========================================
+        // H07: TUJUAN KLASIFIKASI (DENGAN CANVAS INTERAKTIF)
+        // ==========================================
+        let h07Grouped = false;
+
+        function renderH07(el) {
+            const options = [
+                { id: 'A', text: 'Membuat jumlah makhluk hidup di bumi berkurang.' },
+                { id: 'B', text: 'Memudahkan kita mengenali, membandingkan, memberi nama, dan mempelajari keanekaragaman makhluk hidup.' },
+                { id: 'C', text: 'Mengubah semua makhluk hidup menjadi satu jenis yang sama.' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-sky-50 border-l-4 border-sky-600 p-5 rounded-r-2xl">
+                        <span class="text-xs font-extrabold uppercase text-sky-700">Mengapa Perlu Diklasifikasikan?</span>
+                        <p class="text-base sm:text-lg font-bold text-slate-900 mt-1 leading-relaxed">
+                            “Klasifikasi membantu kita mengenali dan mempelajari keanekaragaman makhluk hidup, mengetahui persamaan dan perbedaannya, serta memudahkan pemberian nama dan pembelajaran tentang organisme.”
+                        </p>
+                    </div>
+
+                    <!-- Kanvas Interaktif: Acak vs Tersusun -->
+                    <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-bold text-slate-700">
+                                Visualisasi Koleksi Organisme: <strong class="text-sky-700">${h07Grouped ? 'Tersusun dalam Kelompok' : 'Masih Acak'}</strong>
+                            </span>
+                            <button onclick="toggleH07Canvas()" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-sm transition btn-press">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>
+                                ${h07Grouped ? 'Acak Kembali' : 'Susun ke dalam Kelompok'}
+                            </button>
+                        </div>
+                        <canvas id="canvas-h07" height="170"></canvas>
+                    </div>
+
+                    <!-- Pertanyaan Tujuan Klasifikasi -->
+                    <div class="space-y-3">
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Manakah yang merupakan tujuan utama klasifikasi makhluk hidup?</h3>
+                        ${options.map(opt => {
+                            const selected = state.h07Choice === opt.id;
+                            return `
+                                <button onclick="state.h07Choice='${opt.id}'; renderScreen();" class="w-full p-4 rounded-xl border-2 text-left text-sm sm:text-base font-medium transition flex items-center gap-3 ${selected ? 'border-sky-600 bg-sky-50 font-bold text-sky-950' : 'border-slate-200 hover:border-sky-300 bg-white'}">
+                                    <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center font-bold text-xs shrink-0">${opt.id}</span>
+                                    <span>${opt.text}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${renderFeedbackH07()}
+                </div>
+            `;
+            drawH07Canvas();
+        }
+
+        function toggleH07Canvas() {
+            h07Grouped = !h07Grouped;
+            renderScreen();
+        }
+
+        function drawH07Canvas() {
+            const canvas = document.getElementById('canvas-h07');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = (rect.width - 32) || 600;
+            canvas.height = 165;
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            const items = [
+                { emoji: '🐈', type: 'hewan', rx: 0.15, ry: 0.3 },
+                { emoji: '🌳', type: 'tumbuhan', rx: 0.45, ry: 0.72 },
+                { emoji: '🐟', type: 'hewan', rx: 0.78, ry: 0.32 },
+                { emoji: '🌻', type: 'tumbuhan', rx: 0.25, ry: 0.75 },
+                { emoji: '🦋', type: 'hewan', rx: 0.62, ry: 0.65 },
+                { emoji: '🌿', type: 'tumbuhan', rx: 0.85, ry: 0.72 }
+            ];
+
+            if (!h07Grouped) {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '12px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Kondisi Acak: Sulit membandingkan mana hewan dan mana tumbuhan', w / 2, 20);
+
+                items.forEach(it => {
+                    ctx.font = '34px serif';
+                    ctx.fillText(it.emoji, w * it.rx, h * it.ry + 12);
+                });
+            } else {
+                // Kotak Kiri: Hewan
+                ctx.fillStyle = '#fffbeb';
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(12, 14, w / 2 - 20, h - 28, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#b45309';
+                ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('▲ Kelompok Hewan', w * 0.25, 34);
+
+                // Kotak Kanan: Tumbuhan
+                ctx.fillStyle = '#ecfdf5';
+                ctx.strokeStyle = '#059669';
+                ctx.beginPath();
+                ctx.roundRect(w / 2 + 8, 14, w / 2 - 20, h - 28, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#047857';
+                ctx.fillText('■ Kelompok Tumbuhan', w * 0.75, 34);
+
+                const hewan = items.filter(i => i.type === 'hewan');
+                const tumbuhan = items.filter(i => i.type === 'tumbuhan');
+
+                ctx.font = '34px serif';
+                hewan.forEach((it, idx) => {
+                    ctx.fillText(it.emoji, (w * 0.12) + idx * (w * 0.13), 105);
+                });
+                tumbuhan.forEach((it, idx) => {
+                    ctx.fillText(it.emoji, (w * 0.62) + idx * (w * 0.13), 105);
+                });
+            }
+        }
+
+        function renderFeedbackH07() {
+            if (!state.h07Choice) return '';
+            if (state.h07Choice === 'B') {
+                return `
+                    <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 flex items-start gap-3">
+                        <i class="fa-solid fa-circle-check text-emerald-600 text-xl mt-0.5"></i>
+                        <div>
+                            <p class="font-bold text-sm">Tepat!</p>
+                            <p class="text-sm">“Ya, klasifikasi membuat keanekaragaman lebih mudah dipelajari.”</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                return `
+                    <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 flex items-center justify-between gap-3 flex-wrap">
+                        <div class="flex items-start gap-3">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-600 text-xl mt-0.5"></i>
+                            <div>
+                                <p class="font-bold text-sm">Belum Tepat</p>
+                                <p class="text-sm">“Pikirkan bagaimana kita mencari dan mempelajari organisme jika semuanya tidak dikelompokkan.”</p>
+                            </div>
+                        </div>
+                        <button onclick="state.h07Choice=null; renderScreen();" class="px-3.5 py-2 bg-amber-600 text-white text-xs font-bold rounded-xl hover:bg-amber-700">Coba Lagi</button>
+                    </div>
+                `;
+            }
+        }
+
+        // ==========================================
+        // H08: CIRI-CIRI MAKHLUK HIDUP (MENCOCOKKAN)
+        // ==========================================
+        const h08Cards = [
+            { id: 'img1', emoji: '🌱', title: 'Biji menjadi kecambah & pohon tinggi', correctTrait: 'tumbuh' },
+            { id: 'img2', emoji: '😮‍💨', title: 'Manusia menghirup oksigen', correctTrait: 'bernapas' },
+            { id: 'img3', emoji: '🌿', title: 'Daun putri malu mengatup saat disentuh', correctTrait: 'peka' },
+            { id: 'img4', emoji: '🐣', title: 'Induk ayam bertelur & menetas', correctTrait: 'berkembangbiak' }
+        ];
+
+        const h08Traits = [
+            { id: 'bernapas', label: '① Bernapas' },
+            { id: 'tumbuh', label: '② Tumbuh dan berkembang' },
+            { id: 'peka', label: '③ Peka terhadap rangsang' },
+            { id: 'berkembangbiak', label: '④ Berkembang biak' }
+        ];
+
+        function renderH08(el) {
+            const matchedCount = Object.keys(state.h08Matches).length;
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5">
+                        <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">
+                            “Makhluk hidup memiliki ciri-ciri, antara lain <strong>bernapas, membutuhkan nutrisi, bergerak, tumbuh dan berkembang, berkembang biak, peka terhadap rangsang, serta mengeluarkan zat sisa</strong>.”
+                        </p>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">
+                            Aktivitas: Klik gambar peristiwa di kiri, lalu klik ciri yang sesuai di kanan (${matchedCount}/4 cocok)
+                        </h3>
+                        ${matchedCount > 0 ? `<button onclick="state.h08Matches={}; state.h08SelectedImg=null; renderScreen();" class="text-xs font-bold text-amber-700 hover:underline">Reset</button>` : ''}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Kolom Gambar Peristiwa -->
+                        <div class="space-y-2.5">
+                            <p class="text-xs font-extrabold uppercase text-slate-500">1. Pilih Peristiwa pada Gambar:</p>
+                            ${h08Cards.map(c => {
+                                const isMatched = !!state.h08Matches[c.id];
+                                const isSelected = state.h08SelectedImg === c.id;
+                                return `
+                                    <button onclick="selectH08Img('${c.id}')" ${isMatched ? 'disabled' : ''} class="w-full p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 transition ${isMatched ? 'border-emerald-400 bg-emerald-50 opacity-80' : isSelected ? 'border-sky-600 bg-sky-50 ring-2 ring-sky-200' : 'border-slate-200 hover:border-sky-300 bg-white'}">
+                                        <span class="text-3xl">${c.emoji}</span>
+                                        <div class="flex-1">
+                                            <p class="text-sm font-bold text-slate-800">${c.title}</p>
+                                            ${isMatched ? `<span class="text-xs font-bold text-emerald-700"><i class="fa-solid fa-check"></i> Cocok!</span>` : ''}
+                                        </div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <!-- Kolom Ciri Makhluk Hidup -->
+                        <div class="space-y-2.5">
+                            <p class="text-xs font-extrabold uppercase text-slate-500">2. Pasangkan dengan Ciri yang Sesuai:</p>
+                            ${h08Traits.map(t => {
+                                const alreadyUsed = Object.values(state.h08Matches).includes(t.id);
+                                return `
+                                    <button onclick="matchH08Trait('${t.id}')" ${alreadyUsed ? 'disabled' : ''} class="w-full p-4 rounded-2xl border-2 text-left font-bold text-sm sm:text-base transition flex items-center justify-between ${alreadyUsed ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-slate-200 hover:border-emerald-400 bg-white text-slate-800'}">
+                                        <span>${t.label}</span>
+                                        ${alreadyUsed ? '<i class="fa-solid fa-circle-check text-emerald-600"></i>' : '<i class="fa-solid fa-arrow-left text-slate-300"></i>'}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div id="h08-feedback"></div>
+                </div>
+            `;
+        }
+
+        function selectH08Img(imgId) {
+            state.h08SelectedImg = imgId;
+            renderScreen();
+        }
+
+        function matchH08Trait(traitId) {
+            if (!state.h08SelectedImg) {
+                showToast("Pilih dulu salah satu gambar peristiwa di kolom kiri!");
+                return;
+            }
+            const card = h08Cards.find(c => c.id === state.h08SelectedImg);
+            if (card && card.correctTrait === traitId) {
+                state.h08Matches[card.id] = traitId;
+                state.h08SelectedImg = null;
+                renderScreen();
+                const fb = document.getElementById('h08-feedback');
+                if (fb) {
+                    fb.innerHTML = `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-sm font-bold"><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> Cocok! Gambar menunjukkan ciri tersebut.</div>`;
+                }
+            } else {
+                const fb = document.getElementById('h08-feedback');
+                if (fb) {
+                    fb.innerHTML = `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-semibold"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i> Belum tepat. Amati kembali peristiwa pada gambar dan tentukan proses yang terjadi.</div>`;
+                }
+            }
+        }
+
+        // ==========================================
+        // H09: MENGAMATI KARAKTERISTIK (OBSERVASI)
+        // ==========================================
+        const h09Organisms = [
+            {
+                id: 'kupu', name: 'Kupu-kupu', emoji: '🦋',
+                traits: [
+                    { id: 'sayap', text: 'Memiliki sepasang sayap lebar berwarna', observable: true },
+                    { id: 'kaki6', text: 'Memiliki 6 kaki beruas dan antena', observable: true },
+                    { id: 'umur', text: 'Lahir pada hari Selasa pagi', observable: false }
+                ]
+            },
+            {
+                id: 'ikan', name: 'Ikan', emoji: '🐟',
+                traits: [
+                    { id: 'sirip', text: 'Memiliki sirip dan ekor untuk berenang di air', observable: true },
+                    { id: 'sisik', text: 'Penutup tubuh berupa sisik licin', observable: true },
+                    { id: 'nama_pemilik', text: 'Peliharaan siswa kelas 7B', observable: false }
+                ]
+            },
+            {
+                id: 'kucing', name: 'Kucing', emoji: '🐈',
+                traits: [
+                    { id: 'rambut', text: 'Tubuh ditutupi rambut/bulu halus', observable: true },
+                    { id: 'kaki4', text: 'Bergerak menggunakan 4 kaki di darat', observable: true },
+                    { id: 'makanan_fav', text: 'Suka makan ikan goreng kemarin', observable: false }
+                ]
+            },
+            {
+                id: 'rumput', name: 'Rumput', emoji: '🌿',
+                traits: [
+                    { id: 'daun_pita', text: 'Daun berbentuk pita memanjang berwarna hijau', observable: true },
+                    { id: 'akar_serabut', text: 'Tumbuh menempel di tanah dengan akar', observable: true },
+                    { id: 'usia_tanam', text: 'Ditanam 3 bulan lalu', observable: false }
+                ]
+            },
+            {
+                id: 'jamur', name: 'Jamur', emoji: '🍄',
+                traits: [
+                    { id: 'tudung', text: 'Memiliki bentuk tubuh seperti payung/tudung', observable: true },
+                    { id: 'tidak_hijau', text: 'Tidak memiliki daun hijau (klorofil)', observable: true },
+                    { id: 'rasa', text: 'Rasanya gurih jika dimasak', observable: false }
+                ]
+            }
+        ];
+
+        function renderH09(el) {
+            const currentOrg = h09Organisms.find(o => o.id === state.h09SelectedOrg) || h09Organisms[0];
+            const checkedList = state.h09Observations[currentOrg.id] || [];
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                        <p class="text-sm sm:text-base font-medium text-slate-800">
+                            “Amati organisme berikut. Catat ciri yang <strong>benar-benar dapat dilihat</strong>, seperti bentuk tubuh, penutup tubuh, jumlah bagian tubuh yang tampak, alat gerak, dan tempat hidup.”
+                        </p>
+                    </div>
+
+                    <!-- Tab Pilihan 5 Organisme -->
+                    <div class="flex flex-wrap gap-2">
+                        ${h09Organisms.map(o => {
+                            const active = o.id === currentOrg.id;
+                            const count = (state.h09Observations[o.id] || []).length;
+                            return `
+                                <button onclick="state.h09SelectedOrg='${o.id}'; renderScreen();" class="px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-bold flex items-center gap-2 transition ${active ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300'}">
+                                    <span class="text-lg">${o.emoji}</span>
+                                    <span>${o.name}</span>
+                                    ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white text-emerald-700' : 'bg-emerald-100 text-emerald-800'}">${count}</span>` : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Area Pengamatan Detail -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-slate-50 p-4 sm:p-5 rounded-2xl border border-slate-200">
+                        <div class="md:col-span-4 text-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <div class="text-7xl my-2">${currentOrg.emoji}</div>
+                            <h3 class="text-lg font-extrabold text-slate-800">${currentOrg.name}</h3>
+                            <p class="text-xs text-slate-500 mt-1">Amati ciri morfologi yang tampak pada gambar</p>
+                        </div>
+
+                        <div class="md:col-span-8 space-y-2.5">
+                            <p class="text-xs sm:text-sm font-bold text-slate-700">Centang ciri yang benar-benar dapat diamati dari gambar ${currentOrg.name}:</p>
+                            ${currentOrg.traits.map(tr => {
+                                const isChecked = checkedList.includes(tr.id);
+                                return `
+                                    <button onclick="toggleH09Trait('${currentOrg.id}', '${tr.id}', ${tr.observable})" class="w-full p-3.5 rounded-xl border-2 text-left text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 transition ${isChecked ? (tr.observable ? 'border-emerald-500 bg-emerald-50 text-emerald-950' : 'border-rose-400 bg-rose-50 text-rose-950') : 'border-slate-200 bg-white hover:border-emerald-300'}">
+                                        <span>${tr.text}</span>
+                                        <i class="fa-solid ${isChecked ? (tr.observable ? 'fa-square-check text-emerald-600' : 'fa-circle-xmark text-rose-600') : 'fa-square text-slate-300'} text-lg"></i>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs sm:text-sm flex items-start gap-2.5">
+                        <i class="fa-solid fa-eye text-sky-600 mt-0.5"></i>
+                        <span><strong>Umpan Balik Pengamatan:</strong> “Gunakan ciri yang benar-benar dapat diamati. Tidak semua ciri dapat diketahui hanya dari gambar.”</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function toggleH09Trait(orgId, traitId, isObservable) {
+            const list = state.h09Observations[orgId] || [];
+            if (list.includes(traitId)) {
+                state.h09Observations[orgId] = list.filter(id => id !== traitId);
+            } else {
+                state.h09Observations[orgId] = [...list, traitId];
+                if (!isObservable) {
+                    showToast("Hati-hati! Ciri tersebut tidak bisa diamati langsung hanya dari gambar.");
+                }
+            }
+            renderScreen();
+        }
+
+        // ==========================================
+        // H10: DASAR PENGELOMPOKAN
+        // ==========================================
+        function renderH10(el) {
+            const options = [
+                { id: 'A', text: 'Warna latar belakang foto' },
+                { id: 'B', text: 'Penutup tubuh (bersisik vs berambut/berbulu)' },
+                { id: 'C', text: 'Urutan abjad nama hewan' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="bg-teal-50 border-l-4 border-teal-600 p-4 sm:p-5 rounded-r-2xl">
+                        <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">
+                            “Makhluk hidup dapat dikelompokkan berdasarkan persamaan dan perbedaan karakteristik. Dasar yang dapat diamati antara lain <strong>bentuk/struktur tubuh, penutup tubuh, alat gerak, cara memperoleh makanan, cara berkembang biak, serta habitat</strong>.”
+                        </p>
+                    </div>
+
+                    <!-- Contoh Pengelompokan -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="p-4 rounded-2xl border-2 border-sky-300 bg-sky-50/50 pattern-stripes">
+                            <span class="px-2.5 py-1 bg-sky-700 text-white text-xs font-bold rounded-lg">● Kelompok 1</span>
+                            <div class="flex justify-around my-3 bg-white p-3 rounded-xl border border-sky-200">
+                                <div class="text-center"><span class="text-3xl">🐟</span><p class="text-xs font-bold">Ikan Mas</p></div>
+                                <div class="text-center"><span class="text-3xl">🐍</span><p class="text-xs font-bold">Ular</p></div>
+                                <div class="text-center"><span class="text-3xl">🐊</span><p class="text-xs font-bold">Buaya</p></div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/50 pattern-dots">
+                            <span class="px-2.5 py-1 bg-amber-700 text-white text-xs font-bold rounded-lg">▲ Kelompok 2</span>
+                            <div class="flex justify-around my-3 bg-white p-3 rounded-xl border border-amber-200">
+                                <div class="text-center"><span class="text-3xl">🐈</span><p class="text-xs font-bold">Kucing</p></div>
+                                <div class="text-center"><span class="text-3xl">🐇</span><p class="text-xs font-bold">Kelinci</p></div>
+                                <div class="text-center"><span class="text-3xl">🐄</span><p class="text-xs font-bold">Sapi</p></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Dasar pengelompokan apakah yang digunakan pada contoh di atas?</h3>
+                        ${options.map(opt => {
+                            const selected = state.h10Choice === opt.id;
+                            return `
+                                <button onclick="state.h10Choice='${opt.id}'; renderScreen();" class="w-full p-3.5 rounded-xl border-2 text-left text-sm sm:text-base font-medium transition flex items-center gap-3 ${selected ? 'border-teal-600 bg-teal-50 font-bold' : 'border-slate-200 hover:border-teal-300 bg-white'}">
+                                    <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center font-bold text-xs">${opt.id}</span>
+                                    <span>${opt.text}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${state.h10Choice ? (state.h10Choice === 'B' ? `
+                        <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 text-sm">
+                            <strong><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Tepat!</strong> “Benar, kelompok dibentuk berdasarkan ciri yang dipilih (Kelompok 1 bersisik, Kelompok 2 berambut).”
+                        </div>
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm flex items-center justify-between gap-2 flex-wrap">
+                            <span><strong><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i> Belum tepat:</strong> “Bandingkan ciri anggota kelompok dan cari persamaan yang menjadi dasar pengelompokan.”</span>
+                            <button onclick="state.h10Choice=null; renderScreen();" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg">Coba Lagi</button>
+                        </div>
+                    `) : ''}
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H11: LATIHAN MENGELOMPOKKAN (INTERAKTIF)
+        // ==========================================
+        const h11Animals = [
+            { id: 'ikan', name: 'Ikan', emoji: '🐟', ideal: 'air', reason: 'Ikan bernapas dengan insang dan memiliki sirip sehingga hidup di air.' },
+            { id: 'katak', name: 'Katak', emoji: '🐸', ideal: 'keduanya', reason: 'Katak adalah amfibi yang dapat hidup di air maupun di darat sehingga perlu didiskusikan konteks pengamatannya!' },
+            { id: 'kucing', name: 'Kucing', emoji: '🐈', ideal: 'darat', reason: 'Kucing berjalan dengan 4 kaki dan bernapas dengan paru-paru di darat.' },
+            { id: 'burung', name: 'Burung', emoji: '🐦', ideal: 'darat', reason: 'Burung bertengger, berjalan, dan membuat sarang di lingkungan darat.' },
+            { id: 'sapi', name: 'Sapi', emoji: '🐄', ideal: 'darat', reason: 'Sapi hidup dan mencari makan berupa rumput di darat.' }
+        ];
+
+        function renderH11(el) {
+            const unplaced = h11Animals.filter(a => !state.h11Placements[a.id]);
+            const inAir = h11Animals.filter(a => state.h11Placements[a.id] === 'air');
+            const inDarat = h11Animals.filter(a => state.h11Placements[a.id] === 'darat');
+            const inBoth = h11Animals.filter(a => state.h11Placements[a.id] === 'keduanya');
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                        <p class="text-sm sm:text-base font-bold text-slate-800">
+                            “Kelompokkan kartu organisme berdasarkan ciri yang ditentukan: <span class="text-sky-700">hewan yang hidup di air</span> dan <span class="text-amber-700">hewan yang hidup di darat</span>.”
+                        </p>
+                        <button onclick="state.h11Placements={}; state.h11SelectedAnimal=null; renderScreen();" class="px-3.5 py-2 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold shadow-sm transition btn-press">
+                            <i class="fa-solid fa-rotate-right mr-1"></i> Coba Lagi
+                        </button>
+                    </div>
+
+                    <!-- Kartu yang Belum Dikelompokkan -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <p class="text-xs font-bold text-slate-500 uppercase mb-2.5">
+                            ${unplaced.length > 0 ? 'Klik kartu hewan di bawah, lalu klik area kelompok tujuan:' : 'Semua kartu telah ditempatkan! Periksa alasan pengelompokan di bawah:'}
+                        </p>
+                        <div class="flex flex-wrap gap-3 min-h-[76px]">
+                            ${unplaced.map(a => {
+                                const sel = state.h11SelectedAnimal === a.id;
+                                return `
+                                    <button onclick="state.h11SelectedAnimal='${a.id}'; renderScreen();" class="px-4 py-2.5 rounded-2xl border-2 bg-white flex items-center gap-2.5 shadow-sm transition btn-press ${sel ? 'border-emerald-600 ring-2 ring-emerald-200 scale-105' : 'border-slate-300 hover:border-emerald-400'}">
+                                        <span class="text-2xl">${a.emoji}</span>
+                                        <span class="font-bold text-sm text-slate-800">${a.name}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Area Kelompok (Air, Darat, & Zona Diskusi Air & Darat) -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Area Air -->
+                        <div onclick="placeH11Animal('air')" class="cursor-pointer p-4 rounded-2xl border-2 border-dashed border-sky-400 bg-sky-50/70 pattern-stripes min-h-[160px] flex flex-col justify-between transition hover:bg-sky-100/70">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-1 bg-sky-600 text-white text-xs font-bold rounded-lg">● Hidup di Air</span>
+                                    <span class="text-[11px] font-bold text-sky-700">+ Klik taruh sini</span>
+                                </div>
+                                <div class="flex flex-wrap gap-2 mt-3">
+                                    ${inAir.map(a => `<span class="px-3 py-1.5 bg-white rounded-xl border border-sky-300 text-xs font-bold shadow-sm">${a.emoji} ${a.name}</span>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Area Darat -->
+                        <div onclick="placeH11Animal('darat')" class="cursor-pointer p-4 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/70 pattern-dots min-h-[160px] flex flex-col justify-between transition hover:bg-amber-100/70">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-1 bg-amber-600 text-white text-xs font-bold rounded-lg">▲ Hidup di Darat</span>
+                                    <span class="text-[11px] font-bold text-amber-700">+ Klik taruh sini</span>
+                                </div>
+                                <div class="flex flex-wrap gap-2 mt-3">
+                                    ${inDarat.map(a => `<span class="px-3 py-1.5 bg-white rounded-xl border border-amber-300 text-xs font-bold shadow-sm">${a.emoji} ${a.name}</span>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Area Diskusi: Air & Darat -->
+                        <div onclick="placeH11Animal('keduanya')" class="cursor-pointer p-4 rounded-2xl border-2 border-dashed border-purple-400 bg-purple-50/70 pattern-grid min-h-[160px] flex flex-col justify-between transition hover:bg-purple-100/70">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="px-2.5 py-1 bg-purple-600 text-white text-xs font-bold rounded-lg">◆ Air & Darat</span>
+                                    <span class="text-[11px] font-bold text-purple-700">+ Klik taruh sini</span>
+                                </div>
+                                <div class="flex flex-wrap gap-2 mt-3">
+                                    ${inBoth.map(a => `<span class="px-3 py-1.5 bg-white rounded-xl border border-purple-300 text-xs font-bold shadow-sm">${a.emoji} ${a.name}</span>`).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Umpan Balik Berbasis Alasan (Sesuai Storyboard H11) -->
+                    ${Object.keys(state.h11Placements).length > 0 ? `
+                        <div class="p-4 rounded-2xl bg-white border-2 border-emerald-200 space-y-2">
+                            <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-comment-dots text-emerald-600"></i>
+                                Umpan Balik & Alasan Pengamatan:
+                            </h4>
+                            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                                ${Object.entries(state.h11Placements).map(([id, zone]) => {
+                                    const anim = h11Animals.find(x => x.id === id);
+                                    const isSpecialKatak = id === 'katak';
+                                    const isMatch = anim.ideal === zone || isSpecialKatak;
+                                    return `
+                                        <li class="p-2.5 rounded-xl ${isMatch ? 'bg-emerald-50 text-emerald-950' : 'bg-amber-50 text-amber-950'}">
+                                            <strong>${anim.emoji} ${anim.name}</strong> (ditempatkan di <em>${zone === 'air' ? 'Air' : zone === 'darat' ? 'Darat' : 'Air & Darat'}</em>): ${anim.reason}
+                                        </li>
+                                    `;
+                                }).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function placeH11Animal(zone) {
+            if (!state.h11SelectedAnimal) {
+                showToast("Pilih salah satu kartu hewan terlebih dahulu!");
+                return;
+            }
+            state.h11Placements[state.h11SelectedAnimal] = zone;
+            state.h11SelectedAnimal = null;
+            renderScreen();
+        }
+
+        // ==========================================
+        // H12: RANGKUMAN MATERI (DENGAN PETA KONSEP CANVAS)
+        // ==========================================
+        function renderH12(el) {
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="bg-emerald-50 border-l-4 border-emerald-600 p-5 rounded-r-2xl">
+                        <span class="text-xs font-extrabold uppercase text-emerald-700">Rangkuman Materi</span>
+                        <p class="text-sm sm:text-base font-medium text-slate-800 mt-1 leading-relaxed">
+                            “<strong>Klasifikasi</strong> adalah pengelompokan makhluk hidup berdasarkan persamaan dan perbedaan ciri. <strong>Tujuannya</strong> memudahkan kita mengenali dan mempelajari keanekaragaman. <strong>Pengamatan ciri makhluk hidup</strong> menjadi dasar untuk menentukan kelompok.”
+                        </p>
+                    </div>
+
+                    <!-- Peta Konsep Canvas -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                        <p class="text-xs font-bold text-slate-500 text-center mb-2">Peta Konsep Alur Klasifikasi Makhluk Hidup</p>
+                        <canvas id="canvas-h12" height="120"></canvas>
+                    </div>
+
+                    <!-- Cek Pemahaman Lisan/Tertulis -->
+                    <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
+                        <p class="text-sm font-bold text-sky-950">
+                            <i class="fa-solid fa-microphone-lines text-sky-600 mr-1.5"></i>
+                            Coba sebutkan kembali secara lisan atau tulis catatan singkatmu:
+                        </p>
+                        <p class="text-xs text-sky-800">1) Pengertian klasifikasi, 2) Satu tujuan klasifikasi, dan 3) Dua contoh dasar pengelompokan.</p>
+                        <textarea oninput="state.h12Notes=this.value" rows="2" placeholder="Tuliskan catatan ringkasmu di sini (opsional)..." class="w-full p-3 rounded-xl border border-sky-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">${state.h12Notes}</textarea>
+                    </div>
+                </div>
+            `;
+            drawH12ConceptMap();
+        }
+
+        function drawH12ConceptMap() {
+            const canvas = document.getElementById('canvas-h12');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = (rect.width - 24) || 600;
+            canvas.height = 110;
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+
+            const steps = [
+                { title: '1. Pengamatan', sub: 'Amati ciri tampak', color: '#0284c7', bg: '#f0f9ff' },
+                { title: '2. Persamaan/Beda', sub: 'Bandingkan ciri', color: '#d97706', bg: '#fffbeb' },
+                { title: '3. Dasar Kelompok', sub: 'Tentukan kriteria', color: '#7c3aed', bg: '#f5f3ff' },
+                { title: '4. Kelompok', sub: 'Tersusun rapi', color: '#059669', bg: '#ecfdf5' }
+            ];
+
+            const boxW = Math.min(130, (w - 70) / 4);
+            const gap = (w - boxW * 4) / 5;
+
+            steps.forEach((s, i) => {
+                const x = gap + i * (boxW + gap);
+                const y = 20;
+                const boxH = 70;
+
+                ctx.fillStyle = s.bg;
+                ctx.strokeStyle = s.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(x, y, boxW, boxH, 12);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = s.color;
+                ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(s.title, x + boxW / 2, y + 30);
+
+                ctx.fillStyle = '#475569';
+                ctx.font = '10px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(s.sub, x + boxW / 2, y + 50);
+
+                // Panah penghubung
+                if (i < steps.length - 1) {
+                    const ax = x + boxW + 2;
+                    const ay = y + boxH / 2;
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay);
+                    ctx.lineTo(ax + gap - 4, ay);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        // ==========================================
+        // H13: KUIS 1 - PILIHAN TUNGGAL
+        // ==========================================
+        function renderH13(el) {
+            const opts = [
+                { id: 'A', text: 'memberi makanan kepada semua organisme' },
+                { id: 'B', text: 'mengelompokkan makhluk hidup berdasarkan persamaan dan perbedaan ciri' },
+                { id: 'C', text: 'memindahkan makhluk hidup ke tempat lain' },
+                { id: 'D', text: 'menghitung jumlah organisme di suatu tempat' }
+            ];
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex items-center justify-between">
+                        <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-extrabold rounded-full">Kuis 1 dari 3 • Pilihan Tunggal</span>
+                    </div>
+
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+                        “Klasifikasi makhluk hidup adalah kegiatan ....”
+                    </h2>
+
+                    <div class="space-y-2.5">
+                        ${opts.map(o => {
+                            const sel = state.h13Choice === o.id;
+                            return `
+                                <button onclick="state.h13Choice='${o.id}'; renderScreen();" class="w-full p-4 rounded-xl border-2 text-left text-sm sm:text-base font-medium transition flex items-center gap-3 ${sel ? 'border-indigo-600 bg-indigo-50 font-bold text-indigo-950' : 'border-slate-200 hover:border-indigo-300 bg-white'}">
+                                    <span class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center font-bold text-xs shrink-0">${o.id}</span>
+                                    <span>${o.text}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    ${state.h13Choice ? (state.h13Choice === 'B' ? `
+                        <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 text-sm">
+                            <strong><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> Tepat!</strong> “Benar. Klasifikasi mengelompokkan organisme berdasarkan karakteristiknya.”
+                        </div>
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm flex flex-wrap items-center justify-between gap-3">
+                            <span><strong><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i> Kurang tepat:</strong> “Cari pilihan yang menjelaskan kegiatan mengelompokkan berdasarkan ciri.”</span>
+                            <div class="flex gap-2">
+                                <button onclick="state.h13Choice=null; renderScreen();" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg">Coba Lagi</button>
+                                <button onclick="goToPage('H06')" class="px-3 py-1.5 bg-white border border-amber-400 text-amber-900 text-xs font-bold rounded-lg">Pelajari H06</button>
+                            </div>
+                        </div>
+                    `) : ''}
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H14: KUIS 2 - BENAR ATAU SALAH
+        // ==========================================
+        function renderH14(el) {
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-extrabold rounded-full">Kuis 2 dari 3 • Benar atau Salah</span>
+
+                    <div class="p-5 rounded-2xl bg-slate-50 border-2 border-slate-200">
+                        <p class="text-xs font-bold uppercase text-slate-500">Pernyataan:</p>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900 mt-1">
+                            “Salah satu ciri makhluk hidup adalah tumbuh dan berkembang.”
+                        </h2>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="state.h14Choice='Benar'; renderScreen();" class="p-5 rounded-2xl border-2 font-extrabold text-base sm:text-lg transition flex flex-col items-center gap-2 ${state.h14Choice === 'Benar' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200 hover:border-emerald-400 bg-white text-slate-700'}">
+                            <i class="fa-solid fa-circle-check text-3xl text-emerald-600"></i>
+                            <span>Benar</span>
+                        </button>
+                        <button onclick="state.h14Choice='Salah'; renderScreen();" class="p-5 rounded-2xl border-2 font-extrabold text-base sm:text-lg transition flex flex-col items-center gap-2 ${state.h14Choice === 'Salah' ? 'border-rose-600 bg-rose-50 text-rose-900' : 'border-slate-200 hover:border-rose-400 bg-white text-slate-700'}">
+                            <i class="fa-solid fa-circle-xmark text-3xl text-rose-600"></i>
+                            <span>Salah</span>
+                        </button>
+                    </div>
+
+                    ${state.h14Choice ? (state.h14Choice === 'Benar' ? `
+                        <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 text-sm">
+                            <strong><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> Tepat!</strong> “Benar. Pertumbuhan dan perkembangan merupakan ciri makhluk hidup.”
+                        </div>
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm flex flex-wrap items-center justify-between gap-3">
+                            <span><strong><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i> Kurang tepat:</strong> “Ingat kembali ciri-ciri makhluk hidup pada H08.”</span>
+                            <div class="flex gap-2">
+                                <button onclick="state.h14Choice=null; renderScreen();" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg">Coba Lagi</button>
+                                <button onclick="goToPage('H08')" class="px-3 py-1.5 bg-white border border-amber-400 text-amber-900 text-xs font-bold rounded-lg">Pelajari H08</button>
+                            </div>
+                        </div>
+                    `) : ''}
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H15: KUIS 3 - PILIHAN GANDA KOMPLEKS
+        // ==========================================
+        let h15Checked = false;
+
+        function renderH15(el) {
+            const opts = [
+                { id: 'A', text: 'Bentuk/struktur tubuh' },
+                { id: 'B', text: 'Alat gerak' },
+                { id: 'C', text: 'Cara memperoleh makanan' },
+                { id: 'D', text: 'Warna bingkai gambar' }
+            ];
+
+            const isCorrect = state.h15Choices.length === 3 &&
+                state.h15Choices.includes('A') &&
+                state.h15Choices.includes('B') &&
+                state.h15Choices.includes('C');
+
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <span class="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-extrabold rounded-full">Kuis 3 dari 3 • Pilihan Ganda Kompleks</span>
+
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">
+                        “Perhatikan dasar pengelompokan berikut. Pilih <span class="underline text-indigo-700">semua ciri</span> yang dapat digunakan untuk mengelompokkan makhluk hidup.”
+                    </h2>
+
+                    <div class="space-y-2.5">
+                        ${opts.map(o => {
+                            const checked = state.h15Choices.includes(o.id);
+                            return `
+                                <button onclick="toggleH15('${o.id}')" class="w-full p-4 rounded-xl border-2 text-left text-sm sm:text-base font-medium transition flex items-center justify-between ${checked ? 'border-indigo-600 bg-indigo-50 font-bold text-indigo-950' : 'border-slate-200 hover:border-indigo-300 bg-white'}">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center font-bold text-xs">${o.id}</span>
+                                        <span>${o.text}</span>
+                                    </div>
+                                    <i class="fa-solid ${checked ? 'fa-square-check text-indigo-600' : 'fa-square text-slate-300'} text-xl"></i>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div>
+                        <button onclick="h15Checked=true; renderScreen();" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-sm transition btn-press">
+                            Periksa Jawaban
+                        </button>
+                    </div>
+
+                    ${h15Checked ? (isCorrect ? `
+                        <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-950 text-sm">
+                            <strong><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i> Tepat!</strong> “Ya, struktur tubuh, alat gerak, dan cara memperoleh makanan dapat menjadi dasar pengelompokan.”
+                        </div>
+                    ` : `
+                        <div class="p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-sm flex flex-wrap items-center justify-between gap-3">
+                            <span><strong><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i> Kurang tepat:</strong> “Pilih karakteristik yang dimiliki organisme, bukan unsur tampilan gambar.”</span>
+                            <div class="flex gap-2">
+                                <button onclick="state.h15Choices=[]; h15Checked=false; renderScreen();" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg">Coba Lagi</button>
+                                <button onclick="goToPage('H10')" class="px-3 py-1.5 bg-white border border-amber-400 text-amber-900 text-xs font-bold rounded-lg">Pelajari H10</button>
+                            </div>
+                        </div>
+                    `) : ''}
+                </div>
+            `;
+        }
+
+        function toggleH15(id) {
+            h15Checked = false;
+            if (state.h15Choices.includes(id)) {
+                state.h15Choices = state.h15Choices.filter(x => x !== id);
+            } else {
+                state.h15Choices.push(id);
+            }
+            renderScreen();
+        }
+
+        // ==========================================
+        // H16: REFLEKSI PEMBELAJARAN
+        // ==========================================
+        function renderH16(el) {
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-lightbulb"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-800">Refleksi Pembelajaran</h2>
+                            <p class="text-xs text-slate-500">Jawablah secara lisan kepada guru atau tuliskan pada kolom di bawah ini</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-800 mb-1">1. Apa yang kamu pahami tentang klasifikasi makhluk hidup?</label>
+                            <textarea oninput="state.h16Reflection.pengertian=this.value" rows="2" placeholder="Tuliskan pemahamanmu..." class="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">${state.h16Reflection.pengertian}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-800 mb-1">2. Sebutkan dua ciri makhluk hidup yang dapat diamati:</label>
+                            <textarea oninput="state.h16Reflection.ciri=this.value" rows="2" placeholder="Contoh: Bergerak, bernapas, tumbuh..." class="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">${state.h16Reflection.ciri}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-800 mb-1">3. Pilih satu dasar pengelompokan dan jelaskan contoh kelompoknya:</label>
+                            <textarea oninput="state.h16Reflection.dasar=this.value" rows="2" placeholder="Contoh: Berdasarkan habitat (air dan darat)..." class="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">${state.h16Reflection.dasar}</textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button onclick="showToast('Catatan refleksi berhasil disimpan!')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition btn-press">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Catatan Refleksi
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H17: REFERENSI
+        // ==========================================
+        function renderH17(el) {
+            el.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                        <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-bookmark"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-slate-800">Referensi & Sumber Produksi</h2>
+                            <p class="text-xs text-slate-500">Daftar rujukan materi dan ketentuan penggunaan aset visual</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 text-sm text-slate-700">
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                            <h4 class="font-bold text-slate-900">1. Buku Teks Utama IPA</h4>
+                            <p class="text-xs sm:text-sm mt-1">Inabuy, V., Sutia, C., Maryana, O. F. T., Hardanie, B. D., & Lestari, S. H. (2021). <em>Ilmu Pengetahuan Alam untuk SMP Kelas VII</em>. Jakarta: Pusat Kurikulum dan Perbukuan, Kemendikbudristek.</p>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                            <h4 class="font-bold text-slate-900">2. Perangkat Ajar / Modul Ajar Guru</h4>
+                            <p class="text-xs sm:text-sm mt-1">Modul Ajar IPA Fase D: <em>Klasifikasi Makhluk Hidup dan Keanekaragaman Hayati</em> (Disesuaikan dengan RPP/Modul Ajar satuan pendidikan).</p>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                            <h4 class="font-bold text-slate-900">3. Aset Visual & Ikonografi</h4>
+                            <p class="text-xs sm:text-sm mt-1">Ilustrasi digambar secara terprogram menggunakan HTML5 Canvas serta ikon antarmuka dari Font Awesome Free (Lisensi CC BY 4.0) dengan kombinasi label teks dan pola aksesibel.</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // H18: SELESAI
+        // ==========================================
+        function renderH18(el) {
+            // Hitung ringkasan skor kuis (H13, H14, H15)
+            let score = 0;
+            if (state.h13Choice === 'B') score++;
+            if (state.h14Choice === 'Benar') score++;
+            if (state.h15Choices.length === 3 && state.h15Choices.includes('A') && state.h15Choices.includes('B') && state.h15Choices.includes('C')) score++;
+
+            el.innerHTML = `
+                <div class="text-center space-y-6 py-4">
+                    <div class="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl mx-auto shadow-inner">
+                        <i class="fa-solid fa-award"></i>
+                    </div>
+
+                    <div class="space-y-2">
+                        <span class="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-extrabold rounded-full">Pembelajaran Selesai</span>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Hebat! Kamu Telah Menyelesaikan Materi</h2>
+                    </div>
+
+                    <p class="text-sm sm:text-base text-slate-700 max-w-xl mx-auto leading-relaxed bg-emerald-50/80 p-5 rounded-2xl border border-emerald-200">
+                        “Kamu telah mempelajari klasifikasi makhluk hidup. Ingat, pengelompokan berdasarkan ciri membantu kita mengenali dan mempelajari keanekaragaman hayati. Jika masih ragu, buka kembali materi atau diskusikan dengan guru.”
+                    </p>
+
+                    <!-- Ilustrasi Keragaman Organisme -->
+                    <div class="flex justify-center gap-4 text-4xl py-2">
+                        <span title="Tumbuhan">🌳</span>
+                        <span title="Hewan">🦋</span>
+                        <span title="Ikan">🐟</span>
+                        <span title="Jamur">🍄</span>
+                        <span title="Mikroorganisme">🦠</span>
+                    </div>
+
+                    <div class="inline-block px-5 py-2.5 bg-slate-100 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-700">
+                        Skor Kuis Pemahaman Awal: <span class="text-emerald-700">${score} dari 3 Soal Benar</span>
+                    </div>
+
+                    <!-- Tombol Navigasi Akhir Sesuai Storyboard H18 -->
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        <button onclick="goToPage('H05')" class="px-5 py-3 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-xl border border-amber-300 transition btn-press text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Ulangi Materi (H05)</span>
+                        </button>
+                        <button onclick="goToPage('H02')" class="px-5 py-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold rounded-xl border border-emerald-300 transition btn-press text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-grid-2"></i>
+                            <span>Ke Menu (H02)</span>
+                        </button>
+                        <button onclick="goToPage('H01')" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition btn-press text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-house"></i>
+                            <span>Selesai & Kembali ke Awal</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Inisialisasi aplikasi saat halaman dimuat
+        window.onload = function() {
+            renderScreen();
+        };
+
+        // Gambar ulang canvas saat ukuran layar berubah
+        window.addEventListener('resize', () => {
+            if (state.currentPage === 'H01') drawH01Canvas();
+            if (state.currentPage === 'H07') drawH07Canvas();
+            if (state.currentPage === 'H12') drawH12ConceptMap();
+        });
+    </script>
+</body>
+</html>
